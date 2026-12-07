@@ -178,8 +178,15 @@ export class Kart {
         if (spinning) {
 
             targetSteering *= 0.20;
-        }
 
+        } else if (this.hasEffect('oil')) {
+
+            targetSteering *= 0.35;
+
+        } else if (this.hasEffect('water')) {
+
+            targetSteering *= 0.75;
+        }
         this.steering = Phaser.Math.Linear(
 
             this.steering,
@@ -212,15 +219,17 @@ export class Kart {
 
         // GIRO INVOLUNTARIO POR BANANA
 
+        // GIROS INVOLUNTARIOS POR OBSTACULOS
+
         if (spinning) {
 
             this.steeringAngle +=
+                this.spinDirection * 4.2 * dt;
 
-                this.spinDirection *
+        } else if (this.hasEffect('oil')) {
 
-                4.2 *
-
-                dt;
+            this.steeringAngle +=
+                this.spinDirection * 1.2 * dt;
         }
 
         // ==========================================
@@ -689,6 +698,31 @@ export class Kart {
 
             switch (type) {
 
+                case 'water':
+                case 'oil': {
+
+                    this.spinDirection =
+                        Math.random() < 0.5 ? -1 : 1;
+
+                    const force =
+                        type === 'oil' ? 0.65 : 0.30;
+
+                    const lateralSpeed =
+                        this.getRealSpeed() * force;
+
+                    this.vx +=
+                        Math.cos(this.angle + Math.PI / 2) *
+                        lateralSpeed *
+                        this.spinDirection;
+
+                    this.vy +=
+                        Math.sin(this.angle + Math.PI / 2) *
+                        lateralSpeed *
+                        this.spinDirection;
+
+                    break;
+                }
+
                 case 'mud':
 
                     this.speed *= multiplier;
@@ -714,7 +748,6 @@ export class Kart {
                 case 'banana':
 
                     this.spinDirection =
-
                         Math.random() < 0.5 ? -1 : 1;
 
                     break;
