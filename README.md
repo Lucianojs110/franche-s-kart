@@ -1,0 +1,4 @@
+# Franche's Kart
+Extraer en C:/laragon/www y abrir http://localhost/franches-kart/. Requiere Internet para Phaser CDN. No abrir por file://.
+La pantalla inicial confirma la carga del motor. No hay arte provisional ni carrera activa.
+Para activar la prueba de conduccion: agregar assets/tracks/coastal-village.png y maps/coastal-village/collision.png (mismas dimensiones, blanco transitable, negro bloqueado), ocho PNG transparentes en assets/characters/franche/ (E, SE, S, SW, W, NW, N, NE), ajustar spawn a un punto blanco y poner ready:true en track.json. Los sprites deben tener escala y anclaje coherentes. La fisica opera en coordenadas de imagen; la proyeccion isometrica del arte debe coincidir con esas coordenadas. Colision inicial por punto, no por volumen. Pendientes: controles tactiles, capas de profundidad de edificios, rivales, vueltas, saltos, menu y audio. No se incluyen imagenes finales.
