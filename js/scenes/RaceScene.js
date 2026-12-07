@@ -51,6 +51,7 @@ export class RaceScene extends Phaser.Scene {
 
         this.createPauseButton();
 
+        this.createRestartButton();
         // ==========================================
         // GENERAR PISTA
         // ==========================================
@@ -1881,6 +1882,8 @@ export class RaceScene extends Phaser.Scene {
 
     shutdownRace() {
 
+        this.destroyRestartButton();
+
         this.destroyPauseButton();
 
         this.destroyAudioButton();
@@ -2117,5 +2120,90 @@ export class RaceScene extends Phaser.Scene {
 
             this.audioButton = null;
         }
+    }
+
+    createRestartButton() {
+
+        this.restartButton = document.createElement('button');
+
+        this.restartButton.type = 'button';
+
+        this.restartButton.textContent = '↻';
+
+        this.restartButton.setAttribute(
+            'aria-label',
+            'Reiniciar carrera'
+        );
+
+        Object.assign(this.restartButton.style, {
+
+            position: 'fixed',
+            top: '55px',
+            right: '129px',
+            width: '46px',
+            height: '46px',
+            borderRadius: '50%',
+            border: '2px solid #a57cc5',
+            background: 'rgba(33, 19, 47, 0.85)',
+            color: '#ffffff',
+            fontSize: '28px',
+            cursor: 'pointer',
+            zIndex: '10000',
+            touchAction: 'manipulation',
+            userSelect: 'none'
+
+        });
+
+        this.restartButton.addEventListener('click', (event) => {
+
+            event.preventDefault();
+
+            event.stopPropagation();
+
+            this.confirmRestartRace();
+        });
+
+        document.body.appendChild(this.restartButton);
+    }
+
+    confirmRestartRace() {
+
+        const wasPaused = this.isPaused;
+
+        if (!wasPaused && !this.finished) {
+
+            this.pauseRace();
+        }
+
+        const confirmed = window.confirm(
+            '¿Querés reiniciar la carrera?'
+        );
+
+        if (!confirmed) {
+
+            if (!wasPaused && this.isPaused) {
+
+                this.resumeRace();
+            }
+
+            return;
+        }
+
+        this.audioManager.stopEngine();
+
+        this.destroyPauseButton();
+
+        this.destroyRestartButton();
+
+        this.destroyAudioButton();
+
+        this.scene.restart();
+    }
+
+    destroyRestartButton() {
+
+        this.restartButton?.remove();
+
+        this.restartButton = null;
     }
 }
