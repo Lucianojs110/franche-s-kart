@@ -505,31 +505,12 @@ export class MenuScene extends Phaser.Scene {
 
         this.starting = true;
 
-        // INICIALIZAR AUDIO SIN BLOQUEAR EL JUEGO
+        // REPRODUCIR SONIDO SOLO SI ESTA ACTIVADO
 
-        this.audioManager.init()
-            .then(ready => {
+        if (this.audioManager.enabled) {
 
-                if (ready) {
-
-                    this.audioManager.updateMasterVolume();
-
-                    this.audioManager.playClick();
-                }
-
-                console.log('Estado del audio:', {
-
-                    ready: ready,
-
-                    enabled: this.audioManager.enabled,
-
-                    context: this.audioManager.context?.state
-                });
-            })
-            .catch(error => {
-
-                console.warn('Error de audio:', error);
-            });
+            this.audioManager.playClick();
+        }
 
         this.playButton.disableInteractive();
 

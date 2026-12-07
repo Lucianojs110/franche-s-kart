@@ -8,7 +8,7 @@ export class AudioManager {
         this.engine = null;
         this.noiseBuffer = null;
 
-        this.enabled = true;
+        this.enabled = false;
         this.volume = 0.65;
 
         this.initialized = false;
@@ -17,8 +17,7 @@ export class AudioManager {
 
         try {
 
-            this.enabled =
-                localStorage.getItem('kart-audio-enabled') !== 'false';
+            this.enabled = false;
 
             const savedVolume =
                 localStorage.getItem('kart-audio-volume');
