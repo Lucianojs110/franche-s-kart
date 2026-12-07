@@ -6,6 +6,7 @@ import { OpponentAI } from '../systems/OpponentAI.js';
 import { KartCollisionManager } from '../systems/KartCollisionManager.js';
 import { StartGrid } from '../systems/StartGrid.js';
 import { TouchControls } from '../systems/TouchControls.js';
+import { AudioManager } from '../systems/AudioManager.js';
 
 export class RaceScene extends Phaser.Scene {
 
@@ -32,6 +33,19 @@ export class RaceScene extends Phaser.Scene {
         this.finishOrder = [];
 
         // ==========================================
+        // SISTEMA DE AUDIO
+        // ==========================================
+
+        this.audioManager = AudioManager.getInstance();
+
+        this.lastImpactSound = -1000;
+        this.lastDriftSound = -1000;
+
+        this.lastEngineUpdate = -1000;
+
+        this.audioManager.stopEngine();
+
+        // ==========================================
         // GENERAR PISTA
         // ==========================================
 
@@ -50,18 +64,25 @@ export class RaceScene extends Phaser.Scene {
         // ==========================================
 
         this.startGrid = new StartGrid(
+
             this,
+
             this.track,
+
             {
                 startX: 220
             }
+
         ).create();
 
         // RECOMPENSAS Y OBSTACULOS
 
         this.itemManager = new ItemManager(
+
             this,
+
             this.track
+
         ).generate();
 
         // EFECTOS GRAFICOS
@@ -160,6 +181,7 @@ export class RaceScene extends Phaser.Scene {
         camera.setZoom(1.8);
 
         camera.centerOn(
+
             spawn.x,
             spawn.y
         );
@@ -196,18 +218,40 @@ export class RaceScene extends Phaser.Scene {
             banana: '🍌 Derrape'
         };
 
-        // EFECTO AL RECOGER MONEDAS
+        // ==========================================
+        // RECOMPENSAS Y SONIDOS
+        // ==========================================
 
         this.onItemCollected = (type) => {
 
+            // SONIDO DEL ELEMENTO
+
+            this.audioManager.playItem(type);
+
+            // EFECTO VISUAL DE MONEDA
+
             if (
+
                 type === 'coin' &&
                 this.effectsManager
+
             ) {
 
                 this.effectsManager.emitReward(
                     this.kart
                 );
+            }
+
+            // EVITAR DUPLICAR SONIDOS
+
+            if (type === 'rock') {
+
+                this.lastImpactSound = this.time.now;
+            }
+
+            if (type === 'oil' || type === 'banana') {
+
+                this.lastDriftSound = this.time.now;
             }
         };
 
@@ -265,7 +309,9 @@ export class RaceScene extends Phaser.Scene {
 
             collisions: true,
 
-            countdown: true
+            countdown: true,
+
+            audio: true
         });
     }
 
@@ -444,11 +490,13 @@ export class RaceScene extends Phaser.Scene {
         const y = camera.midPoint.y - 45;
 
         this.countdownText.setPosition(
+
             x,
             y
         );
 
         this.countdownShadow.setPosition(
+
             x + 2,
             y + 5
         );
@@ -463,6 +511,10 @@ export class RaceScene extends Phaser.Scene {
         this.countdown = 3;
 
         this.raceStarted = false;
+
+        // ENCENDER MOTOR
+
+        this.audioManager.startEngine();
 
         this.showCountdownNumber(3);
 
@@ -496,7 +548,12 @@ export class RaceScene extends Phaser.Scene {
 
     showCountdownNumber(number) {
 
+        // PITIDO DE SEMAFORO
+
+        this.audioManager.playCountdown();
+
         this.startGrid.setLights(
+
             4 - number
         );
 
@@ -510,6 +567,7 @@ export class RaceScene extends Phaser.Scene {
         if (this.status) {
 
             this.status.textContent =
+
                 `🏁 Preparados... ${number}`;
         }
     }
@@ -532,6 +590,7 @@ export class RaceScene extends Phaser.Scene {
         this.tweens.killTweensOf(targets);
 
         this.countdownText
+
             .setText(message)
             .setColor(color)
             .setVisible(true)
@@ -539,6 +598,7 @@ export class RaceScene extends Phaser.Scene {
             .setScale(1.45);
 
         this.countdownShadow
+
             .setText(message)
             .setVisible(true)
             .setAlpha(1)
@@ -568,6 +628,10 @@ export class RaceScene extends Phaser.Scene {
 
             return;
         }
+
+        // SONIDO DE LARGADA
+
+        this.audioManager.playGo();
 
         // SEMAFORO VERDE
 
@@ -646,6 +710,19 @@ export class RaceScene extends Phaser.Scene {
 
             this.positionCountdown();
 
+            // PERMITIR REVOLUCIONAR MOTOR
+            // SIN MOVER EL VEHICULO
+
+            if (this.countdownText?.visible) {
+
+                this.updateEngineAudio(
+
+                    time,
+
+                    this.getPlayerInput()
+                );
+            }
+
             return;
         }
 
@@ -668,6 +745,12 @@ export class RaceScene extends Phaser.Scene {
         // ==========================================
 
         const input = this.getPlayerInput();
+
+        // ESTADO ANTERIOR PARA DETECTAR CHOQUES
+
+        const previousBounceTime = this.kart.bounceTime;
+
+        const previousSpeed = this.kart.getRealSpeed();
 
         this.kart.update(
 
@@ -698,6 +781,23 @@ export class RaceScene extends Phaser.Scene {
             );
         }
 
+        // ==========================================
+        // ACTUALIZAR AUDIO
+        // ==========================================
+
+        this.updateEngineAudio(time, input);
+
+        this.updateDrivingAudio(
+
+            time,
+
+            input,
+
+            previousBounceTime,
+
+            previousSpeed
+        );
+
         // EFECTOS GRAFICOS
 
         if (this.effectsManager) {
@@ -727,8 +827,10 @@ export class RaceScene extends Phaser.Scene {
         // MANTENER TEXTO DE LARGADA CENTRADO
 
         if (
+
             this.countdownText &&
             this.countdownText.visible
+
         ) {
 
             this.positionCountdown();
@@ -746,6 +848,129 @@ export class RaceScene extends Phaser.Scene {
         // COMPROBAR META
 
         this.checkFinish();
+    }
+
+    // ==========================================
+    // ACTUALIZAR SONIDO DEL MOTOR
+    // ==========================================
+
+    updateEngineAudio(time, input) {
+
+        if (!this.audioManager || !this.kart) {
+
+            return;
+        }
+
+        // ACTUALIZAR AUDIO CADA 40 MILISEGUNDOS
+        // PARA REDUCIR OPERACIONES INNECESARIAS
+
+        if (time - this.lastEngineUpdate < 40) {
+
+            return;
+        }
+
+        this.lastEngineUpdate = time;
+
+        this.audioManager.updateEngine(
+
+            this.kart,
+
+            input
+        );
+    }
+
+    // ==========================================
+    // SONIDOS DE CONDUCCION
+    // ==========================================
+
+    updateDrivingAudio(
+
+        time,
+
+        input,
+
+        previousBounceTime,
+
+        previousSpeed
+
+    ) {
+
+        if (!this.audioManager || !this.kart) {
+
+            return;
+        }
+
+        const currentSpeed = this.kart.getRealSpeed();
+
+        // ==========================================
+        // DETECTAR IMPACTO CONTRA BORDE
+        // ==========================================
+
+        const bounced =
+
+            this.kart.bounceTime > 0 &&
+
+            this.kart.bounceTime > previousBounceTime;
+
+        if (
+
+            bounced &&
+
+            previousSpeed > 25 &&
+
+            time - this.lastImpactSound > 450
+
+        ) {
+
+            this.audioManager.playImpact();
+
+            this.lastImpactSound = time;
+        }
+
+        // ==========================================
+        // DETECTAR DERRAPES
+        // ==========================================
+
+        const slippery =
+
+            this.kart.hasEffect('oil') ||
+
+            this.kart.hasEffect('water') ||
+
+            this.kart.hasEffect('banana');
+
+        const turning = input.left || input.right;
+
+        const drifting =
+
+            currentSpeed > 65 &&
+
+            (
+
+                slippery ||
+
+                (
+
+                    turning &&
+
+                    Math.abs(this.kart.steering) > 0.8 &&
+
+                    currentSpeed > this.kart.maxSpeed * 0.75
+                )
+            );
+
+        if (
+
+            drifting &&
+
+            time - this.lastDriftSound > 650
+
+        ) {
+
+            this.audioManager.playDrift();
+
+            this.lastDriftSound = time;
+        }
     }
 
     // ==========================================
@@ -772,9 +997,40 @@ export class RaceScene extends Phaser.Scene {
             return;
         }
 
+        // GUARDAR VELOCIDAD ANTES DE LA COLISION
+
+        const previousVx = this.kart.vx;
+
+        const previousVy = this.kart.vy;
+
         this.collisionManager.update(
+
             activeKarts
         );
+
+        // DETECTAR IMPULSO RECIBIDO POR EL JUGADOR
+
+        const impact = Math.hypot(
+
+            this.kart.vx - previousVx,
+
+            this.kart.vy - previousVy
+        );
+
+        const now = this.time.now;
+
+        if (
+
+            impact > 18 &&
+
+            now - this.lastImpactSound > 450
+
+        ) {
+
+            this.audioManager.playImpact();
+
+            this.lastImpactSound = now;
+        }
     }
 
     // ==========================================
@@ -795,6 +1051,7 @@ export class RaceScene extends Phaser.Scene {
             if (opponent.ai.finished) {
 
                 this.registerFinish(
+
                     opponent.kart
                 );
             }
@@ -919,10 +1176,12 @@ export class RaceScene extends Phaser.Scene {
     getFormattedTime() {
 
         const totalSeconds = Math.floor(
+
             this.elapsedTime
         );
 
         const minutes = Math.floor(
+
             totalSeconds / 60
         );
 
@@ -987,6 +1246,7 @@ export class RaceScene extends Phaser.Scene {
         if (!this.raceStarted) {
 
             this.status.textContent =
+
                 '🏁 Village | Preparados para largar';
 
             return;
@@ -1074,6 +1334,10 @@ export class RaceScene extends Phaser.Scene {
 
         this.finished = true;
 
+        // APAGAR MOTOR
+
+        this.audioManager.stopEngine();
+
         // OCULTAR CONTROLES TACTILES
 
         if (this.touchControls) {
@@ -1090,6 +1354,19 @@ export class RaceScene extends Phaser.Scene {
         const raceTime = this.getFormattedTime();
 
         const position = this.getPlayerPosition();
+
+        // ==========================================
+        // SONIDO DE FINALIZACION
+        // ==========================================
+
+        if (position === 1) {
+
+            this.audioManager.playVictory();
+
+        } else {
+
+            this.audioManager.playFinish();
+        }
 
         // DETENER VEHICULOS
 
@@ -1117,6 +1394,7 @@ export class RaceScene extends Phaser.Scene {
         if (this.effectsManager) {
 
             this.effectsManager.emitReward(
+
                 this.kart
             );
         }
@@ -1255,45 +1533,103 @@ export class RaceScene extends Phaser.Scene {
             .setOrigin(0.5)
             .setDepth(100001);
 
-        // REINICIAR CARRERA
+        // ==========================================
+        // BOTON VOLVER A JUGAR
+        // ==========================================
+
+        const restartButton = this.add.rectangle(
+
+            centerX,
+
+            centerY + 77,
+
+            170,
+
+            25,
+
+            0xe83291
+
+        )
+            .setStrokeStyle(1, 0xffa4db)
+            .setDepth(100001)
+            .setInteractive({
+
+                useHandCursor: true
+            });
 
         this.add.text(
 
             centerX,
 
-            centerY + 80,
+            centerY + 77,
 
-            'R - Volver a jugar',
+            'VOLVER A JUGAR',
 
             {
                 fontFamily: 'Arial',
-                fontSize: '13px',
+                fontSize: '12px',
+                fontStyle: 'bold',
                 color: '#ffffff'
             }
 
         )
             .setOrigin(0.5)
-            .setDepth(100001);
+            .setDepth(100002);
 
-        // VOLVER AL MENU
+        restartButton.on('pointerdown', () => {
+
+            this.restartRace();
+        });
+
+        // ==========================================
+        // BOTON MENU PRINCIPAL
+        // ==========================================
+
+        const menuButton = this.add.rectangle(
+
+            centerX,
+
+            centerY + 105,
+
+            170,
+
+            23,
+
+            0x374151
+
+        )
+            .setStrokeStyle(1, 0x9ca3af)
+            .setDepth(100001)
+            .setInteractive({
+
+                useHandCursor: true
+            });
 
         this.add.text(
 
             centerX,
 
-            centerY + 100,
+            centerY + 105,
 
-            'ESC - Menú principal',
+            'MENÚ PRINCIPAL',
 
             {
                 fontFamily: 'Arial',
-                fontSize: '12px',
-                color: '#cccccc'
+                fontSize: '11px',
+                fontStyle: 'bold',
+                color: '#ffffff'
             }
 
         )
             .setOrigin(0.5)
-            .setDepth(100001);
+            .setDepth(100002);
+
+        menuButton.on('pointerdown', () => {
+
+            this.returnToMenu();
+        });
+
+        // MANTENER CONTROLES DE TECLADO
 
         this.input.keyboard.once(
 
@@ -1320,6 +1656,8 @@ export class RaceScene extends Phaser.Scene {
 
     restartRace() {
 
+        this.audioManager.playClick();
+
         this.scene.restart();
     }
 
@@ -1329,6 +1667,8 @@ export class RaceScene extends Phaser.Scene {
 
     returnToMenu() {
 
+        this.audioManager.playClick();
+
         this.scene.start('menu');
     }
 
@@ -1337,6 +1677,13 @@ export class RaceScene extends Phaser.Scene {
     // ==========================================
 
     shutdownRace() {
+
+        // DETENER AUDIO DEL MOTOR
+
+        if (this.audioManager) {
+
+            this.audioManager.stopEngine();
+        }
 
         // ELIMINAR CONTROLES TACTILES
 
@@ -1384,6 +1731,7 @@ export class RaceScene extends Phaser.Scene {
         if (this.countdownText) {
 
             this.tweens.killTweensOf(
+
                 this.countdownText
             );
 
@@ -1395,6 +1743,7 @@ export class RaceScene extends Phaser.Scene {
         if (this.countdownShadow) {
 
             this.tweens.killTweensOf(
+
                 this.countdownShadow
             );
 

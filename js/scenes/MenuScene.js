@@ -1,3 +1,5 @@
+import { AudioManager } from '../systems/AudioManager.js';
+
 export class MenuScene extends Phaser.Scene {
 
     constructor() {
@@ -9,7 +11,9 @@ export class MenuScene extends Phaser.Scene {
 
         this.starting = false;
 
-        // FONDO
+        // SISTEMA DE AUDIO
+
+        this.audioManager = AudioManager.getInstance();
 
         this.cameras.main.setBackgroundColor('#21132f');
 
@@ -18,14 +22,17 @@ export class MenuScene extends Phaser.Scene {
         // LOGO
 
         this.logo = this.add.image(
+
             0,
             0,
             'game-logo'
+
         ).setOrigin(0.5);
 
         // SOMBRA DEL BOTON
 
         this.buttonShadow = this.add.rectangle(
+
             0,
             0,
             250,
@@ -37,21 +44,26 @@ export class MenuScene extends Phaser.Scene {
         // BOTON JUGAR
 
         this.playButton = this.add.rectangle(
+
             0,
             0,
             250,
             66,
             0xe83291
+
         )
             .setStrokeStyle(3, 0xffa4db)
             .setInteractive({
+
                 useHandCursor: true
             });
 
         this.playText = this.add.text(
+
             0,
             0,
             'JUGAR',
+
             {
                 fontFamily: 'Arial Black, Arial',
                 fontSize: '30px',
@@ -60,36 +72,61 @@ export class MenuScene extends Phaser.Scene {
                 stroke: '#8b1859',
                 strokeThickness: 5
             }
+
         ).setOrigin(0.5);
 
         // INSTRUCCIONES
 
+        const isTouchDevice =
+
+            navigator.maxTouchPoints > 0 ||
+
+            window.matchMedia('(pointer: coarse)').matches;
+
         this.instructions = this.add.text(
+
             0,
             0,
-            'Presioná ESPACIO o ENTER para jugar',
+
+            isTouchDevice
+                ? 'Tocá JUGAR para comenzar'
+                : 'Presioná ESPACIO o ENTER para jugar',
+
             {
                 fontFamily: 'Arial',
                 fontSize: '15px',
                 color: '#e0c9ef'
             }
+
         ).setOrigin(0.5);
 
         // VERSION
 
         this.versionText = this.add.text(
+
             0,
             0,
+
             "FRANCHE'S KART  •  VILLAGE",
+
             {
                 fontFamily: 'Arial',
                 fontSize: '12px',
                 color: '#9879b3',
                 fontStyle: 'bold'
             }
+
         ).setOrigin(0.5);
 
-        // EVENTOS DEL BOTON
+        // ==========================================
+        // BOTON DE AUDIO
+        // ==========================================
+
+        this.createAudioButton();
+
+        // ==========================================
+        // EVENTOS DEL BOTON JUGAR
+        // ==========================================
 
         this.playButton.on('pointerover', () => {
 
@@ -110,31 +147,40 @@ export class MenuScene extends Phaser.Scene {
             this.startGame();
         });
 
-        // CONTROLES DE TECLADO
+        // TECLADO
 
         this.input.keyboard.on(
+
             'keydown-SPACE',
+
             this.startGame,
+
             this
         );
 
         this.input.keyboard.on(
+
             'keydown-ENTER',
+
             this.startGame,
+
             this
         );
 
-        // DISTRIBUCION RESPONSIVA
+        // DISTRIBUCION RESPONSIVE
 
         this.layout();
 
         this.scale.on(
+
             'resize',
+
             this.layout,
+
             this
         );
 
-        // ANIMACION DEL TEXTO
+        // ANIMACION DE INSTRUCCIONES
 
         this.tweens.add({
 
@@ -151,21 +197,129 @@ export class MenuScene extends Phaser.Scene {
             ease: 'Sine.easeInOut'
         });
 
-        // TRANSICION DE ENTRADA
+        // ENTRADA DEL MENU
 
         this.cameras.main.fadeIn(500);
 
-        // LIMPIEZA AL SALIR
+        // LIMPIEZA
 
         this.events.once(
+
             'shutdown',
+
             this.shutdownMenu,
+
             this
         );
     }
 
     // ==========================================
-    // DIBUJAR FONDO
+    // CREAR BOTON DE AUDIO
+    // ==========================================
+
+    createAudioButton() {
+
+        this.audioButton = this.add.circle(
+
+            0,
+            0,
+            25,
+
+            0x342044,
+
+            0.9
+        )
+            .setStrokeStyle(2, 0xa57cc5)
+            .setDepth(100)
+            .setInteractive({
+
+                useHandCursor: true
+            });
+
+        this.audioIcon = this.add.text(
+
+            0,
+            0,
+            '',
+
+            {
+                fontFamily: 'Arial',
+                fontSize: '24px',
+                color: '#ffffff'
+            }
+
+        )
+            .setOrigin(0.5)
+            .setDepth(101);
+
+        this.updateAudioButton();
+
+        this.audioButton.on('pointerover', () => {
+
+            this.audioButton.setFillStyle(0x62417b);
+        });
+
+        this.audioButton.on('pointerout', () => {
+
+            this.audioButton.setFillStyle(0x342044);
+        });
+
+        this.audioButton.on('pointerdown', () => {
+
+            this.toggleAudio();
+        });
+    }
+
+    // ==========================================
+    // ACTIVAR / DESACTIVAR AUDIO
+    // ==========================================
+
+    async toggleAudio() {
+
+        if (this.starting) {
+
+            return;
+        }
+
+        const enabled = this.audioManager.toggle();
+
+        this.updateAudioButton();
+
+        if (enabled) {
+
+            const ready = await this.audioManager.init();
+
+            if (ready && this.scene.isActive() && !this.starting) {
+
+                this.audioManager.playClick();
+            }
+        }
+    }
+
+    // ==========================================
+    // ACTUALIZAR ICONO DE AUDIO
+    // ==========================================
+
+    updateAudioButton() {
+
+        if (!this.audioIcon) {
+
+            return;
+        }
+
+        this.audioIcon.setText(
+
+            this.audioManager.enabled ? '🔊' : '🔇'
+        );
+
+        this.audioButton.setAlpha(
+
+            this.audioManager.enabled ? 1 : 0.65
+        );
+    }
+
+    // ==========================================
+    // FONDO DEL MENU
     // ==========================================
 
     drawBackground(width, height) {
@@ -175,52 +329,45 @@ export class MenuScene extends Phaser.Scene {
         this.background.fillGradientStyle(
 
             0x160d25,
+
             0x160d25,
+
             0x49205e,
+
             0x49205e,
 
             1
         );
 
         this.background.fillRect(
+
             0,
             0,
             width,
             height
         );
 
-        // CUADRICULA DECORATIVA
-
         const tileSize = 64;
 
-        for (
-            let y = 0;
-            y < height;
-            y += tileSize
-        ) {
+        for (let y = 0; y < height; y += tileSize) {
 
-            for (
-                let x = 0;
-                x < width;
-                x += tileSize
-            ) {
+            for (let x = 0; x < width; x += tileSize) {
 
-                const column = Math.floor(
-                    x / tileSize
-                );
+                const column = Math.floor(x / tileSize);
 
-                const row = Math.floor(
-                    y / tileSize
-                );
+                const row = Math.floor(y / tileSize);
 
                 if ((column + row) % 2 === 0) {
 
                     this.background.fillStyle(
+
                         0xffffff,
+
                         0.025
                     );
 
                     this.background.fillRect(
+
                         x,
                         y,
                         tileSize,
@@ -232,7 +379,7 @@ export class MenuScene extends Phaser.Scene {
     }
 
     // ==========================================
-    // ADAPTAR AL TAMAÑO DE PANTALLA
+    // DISTRIBUCION RESPONSIVE
     // ==========================================
 
     layout() {
@@ -245,7 +392,7 @@ export class MenuScene extends Phaser.Scene {
 
         this.drawBackground(width, height);
 
-        // TAMAÑO DEL LOGO
+        // ESCALA DEL LOGO
 
         const logoScale = Math.min(
 
@@ -259,7 +406,9 @@ export class MenuScene extends Phaser.Scene {
         this.logo
             .setScale(logoScale)
             .setPosition(
+
                 centerX,
+
                 height * 0.35
             );
 
@@ -285,38 +434,66 @@ export class MenuScene extends Phaser.Scene {
             ease: 'Sine.easeInOut'
         });
 
-        // POSICION DEL BOTON
+        // BOTON JUGAR
 
         const buttonY = height * 0.73;
 
         this.buttonShadow.setPosition(
+
             centerX,
+
             buttonY + 6
         );
 
         this.playButton.setPosition(
+
             centerX,
+
             buttonY
         );
 
         this.playText.setPosition(
+
             centerX,
+
             buttonY
         );
 
+        // INSTRUCCIONES
+
         this.instructions.setPosition(
+
             centerX,
+
             height * 0.85
         );
 
         this.versionText.setPosition(
+
             centerX,
+
             height - 22
+        );
+
+        // BOTON DE AUDIO
+
+        this.audioButton.setPosition(
+
+            width - 40,
+
+            40
+        );
+
+        this.audioIcon.setPosition(
+
+            width - 40,
+
+            40
         );
     }
 
     // ==========================================
-    // INICIAR CARRERA
+    // INICIAR JUEGO
     // ==========================================
 
     startGame() {
@@ -329,6 +506,21 @@ export class MenuScene extends Phaser.Scene {
         this.starting = true;
 
         this.playButton.disableInteractive();
+
+        this.audioButton.disableInteractive();
+
+        // INICIALIZAR AUDIO DESDE LA INTERACCION
+        // DEL USUARIO PARA COMPATIBILIDAD MOVIL
+
+        this.audioManager.init().then(ready => {
+
+            if (ready && this.scene.isActive()) {
+
+                this.audioManager.playClick();
+            }
+        });
+
+        // TRANSICION A LA CARRERA
 
         this.cameras.main.once(
 
@@ -344,26 +536,35 @@ export class MenuScene extends Phaser.Scene {
     }
 
     // ==========================================
-    // LIMPIAR EVENTOS
+    // LIMPIAR MENU
     // ==========================================
 
     shutdownMenu() {
 
         this.scale.off(
+
             'resize',
+
             this.layout,
+
             this
         );
 
         this.input.keyboard.off(
+
             'keydown-SPACE',
+
             this.startGame,
+
             this
         );
 
         this.input.keyboard.off(
+
             'keydown-ENTER',
+
             this.startGame,
+
             this
         );
     }
