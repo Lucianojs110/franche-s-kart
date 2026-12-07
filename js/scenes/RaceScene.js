@@ -206,9 +206,19 @@ export class RaceScene extends Phaser.Scene {
 
         // INDICADOR DE ESTADO
 
+        // INDICADOR DE ESTADO
+
         this.status = document.getElementById(
             'status'
         );
+
+        if (this.status) {
+            this.status.style.display = 'none';
+        }
+
+        this.createPositionHUD();
+
+        // NOMBRES DE EFECTOS
 
         // NOMBRES DE EFECTOS
 
@@ -1249,71 +1259,65 @@ export class RaceScene extends Phaser.Scene {
     // INDICADORES
     // ==========================================
 
+    createPositionHUD() {
+
+        this.positionHUD = document.createElement('div');
+
+        Object.assign(this.positionHUD.style, {
+
+            position: 'fixed',
+            top: '15px',
+            left: '18px',
+            zIndex: '10001',
+            pointerEvents: 'none',
+            fontFamily: 'Arial Black, Arial, sans-serif',
+            fontWeight: '900',
+            fontStyle: 'italic',
+            lineHeight: '1',
+            whiteSpace: 'nowrap',
+            textShadow: '3px 4px 0 #21132f'
+
+        });
+
+        document.body.appendChild(this.positionHUD);
+
+        this.updateStatus();
+    }
+
     updateStatus() {
 
-        if (!this.status || !this.kart) {
-
+        if (!this.positionHUD || !this.kart) {
             return;
         }
-
-        if (!this.raceStarted) {
-
-            this.status.textContent =
-
-                '🏁 Village | Preparados para largar';
-
-            return;
-        }
-
-        const x = this.kart.x;
-
-        const sector = this.track.getSectorNumber(x);
-
-        const progress = Math.floor(
-
-            this.track.getProgress(x) * 100
-        );
-
-        const coins = this.itemManager
-
-            ? this.itemManager.getCoins()
-
-            : 0;
-
-        const speed = Math.round(
-
-            this.kart.getRealSpeed()
-        );
 
         const position = this.getPlayerPosition();
 
-        const effects = this.getEffectsText();
+        this.positionHUD.innerHTML = `
 
-        const parts = [
+        <span style="
+            font-size: clamp(42px, 7vw, 64px);
+            color: #ffdf44;
+            -webkit-text-stroke: 1.5px #21132f;
+        ">
+            ${position}°
+        </span>
 
-            `🏆 ${position}°/${this.karts.length}`,
+        <span style="
+            font-size: 24px;
+            color: white;
+        ">
+            / ${this.karts.length}
+        </span>
 
-            'Village',
-
-            `Sector ${sector}/${this.track.sectorCount}`,
-
-            `${progress}%`,
-
-            `🏁 ${this.getFormattedTime()}`,
-
-            `🪙 ${coins}`,
-
-            `🏎️ ${speed} px/s`
-        ];
-
-        if (effects) {
-
-            parts.push(effects);
-        }
-
-        this.status.textContent = parts.join(' | ');
+    `;
     }
 
+    destroyPositionHUD() {
+
+        this.positionHUD?.remove();
+
+        this.positionHUD = null;
+    }
     // ==========================================
     // COMPROBAR META
     // ==========================================
@@ -1332,7 +1336,7 @@ export class RaceScene extends Phaser.Scene {
 
             this.finishRace();
 
-            s
+
         }
     }
 
@@ -1881,6 +1885,9 @@ export class RaceScene extends Phaser.Scene {
     // ==========================================
 
     shutdownRace() {
+
+
+        this.destroyRestartButton();
 
         this.destroyRestartButton();
 
