@@ -496,7 +496,7 @@ export class MenuScene extends Phaser.Scene {
     // INICIAR JUEGO
     // ==========================================
 
-    startGame() {
+    async startGame() {
 
         if (this.starting) {
 
@@ -505,22 +505,38 @@ export class MenuScene extends Phaser.Scene {
 
         this.starting = true;
 
-        this.playButton.disableInteractive();
+        // INICIALIZAR AUDIO ANTES DE CAMBIAR DE ESCENA
 
-        this.audioButton.disableInteractive();
+        try {
 
-        // INICIALIZAR AUDIO DESDE LA INTERACCION
-        // DEL USUARIO PARA COMPATIBILIDAD MOVIL
+            const ready = await this.audioManager.init();
 
-        this.audioManager.init().then(ready => {
+            if (ready) {
 
-            if (ready && this.scene.isActive()) {
+                this.audioManager.updateMasterVolume();
 
                 this.audioManager.playClick();
             }
-        });
 
-        // TRANSICION A LA CARRERA
+            console.log('Estado del audio:', {
+
+                ready: ready,
+
+                enabled: this.audioManager.enabled,
+
+                context: this.audioManager.context?.state,
+
+                volume: this.audioManager.volume
+            });
+
+        } catch (error) {
+
+            console.warn('Error iniciando audio:', error);
+        }
+
+        this.playButton.disableInteractive();
+
+        this.audioButton.disableInteractive();
 
         this.cameras.main.once(
 
