@@ -496,7 +496,7 @@ export class MenuScene extends Phaser.Scene {
     // INICIAR JUEGO
     // ==========================================
 
-    async startGame() {
+    startGame() {
 
         if (this.starting) {
 
@@ -505,34 +505,31 @@ export class MenuScene extends Phaser.Scene {
 
         this.starting = true;
 
-        // INICIALIZAR AUDIO ANTES DE CAMBIAR DE ESCENA
+        // INICIALIZAR AUDIO SIN BLOQUEAR EL JUEGO
 
-        try {
+        this.audioManager.init()
+            .then(ready => {
 
-            const ready = await this.audioManager.init();
+                if (ready) {
 
-            if (ready) {
+                    this.audioManager.updateMasterVolume();
 
-                this.audioManager.updateMasterVolume();
+                    this.audioManager.playClick();
+                }
 
-                this.audioManager.playClick();
-            }
+                console.log('Estado del audio:', {
 
-            console.log('Estado del audio:', {
+                    ready: ready,
 
-                ready: ready,
+                    enabled: this.audioManager.enabled,
 
-                enabled: this.audioManager.enabled,
+                    context: this.audioManager.context?.state
+                });
+            })
+            .catch(error => {
 
-                context: this.audioManager.context?.state,
-
-                volume: this.audioManager.volume
+                console.warn('Error de audio:', error);
             });
-
-        } catch (error) {
-
-            console.warn('Error iniciando audio:', error);
-        }
 
         this.playButton.disableInteractive();
 
