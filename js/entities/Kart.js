@@ -1,3 +1,5 @@
+// DIRECCIONES DE LOS OPONENTES
+
 const DIRECTIONS_8 = [
     'E',
     'SE',
@@ -9,14 +11,39 @@ const DIRECTIONS_8 = [
     'NE'
 ];
 
-export class Kart {
+// DIRECCIONES DE FRANCHE
 
+const DIRECTIONS_16 = [
+    'E',
+    'ESE',
+    'SE',
+    'SSE',
+    'S',
+    'SSW',
+    'SW',
+    'WSW',
+    'W',
+    'WNW',
+    'NW',
+    'NNW',
+    'N',
+    'NNE',
+    'NE',
+    'ENE'
+];
+
+export class Kart {
     constructor(scene, x, y, options = {}) {
 
         this.scene = scene;
 
         this.character = options.character ?? 'franche';
-        this.directions = options.directions ?? DIRECTIONS_8;
+
+        this.directions = options.directions ?? (
+            this.character === 'franche'
+                ? DIRECTIONS_16
+                : DIRECTIONS_8
+        );
 
         // ORIENTACIONES FISICAS
 
@@ -42,7 +69,9 @@ export class Kart {
         this.maxSpeed = options.maxSpeed ?? 170;
         this.acceleration = options.acceleration ?? 260;
         this.brake = options.brake ?? 400;
-        this.turnSpeed = options.turnSpeed ?? 2.2;
+        this.turnSpeed = options.turnSpeed ?? (
+            this.character === 'franche' ? 3.5 : 2.2
+        );
         this.grip = options.grip ?? 14;
         this.bounce = options.bounce ?? 0.55;
 
@@ -78,6 +107,22 @@ export class Kart {
         this.currentDirection = 'E';
         this.currentTexture = `${this.character}-E`;
 
+
+
+
+        // SOMBRA DEL KART
+
+
+        this.shadow = scene.add.ellipse(
+            x,
+            y + 3,
+            this.size * 0.80,
+            this.size * 0.25,
+            0x000000,
+            0.40
+        )
+            .setOrigin(0.5, 0.5)
+            .setDepth(y - 0.1);
         // CREAR SPRITE
 
         this.sprite = scene.add.image(
@@ -193,7 +238,7 @@ export class Kart {
 
             targetSteering,
 
-            Math.min(1, dt * 7)
+            Math.min(1, dt * 12)
         );
 
         const turnFactor = Math.min(
@@ -349,6 +394,8 @@ export class Kart {
         this.updateEngineVibration(dt);
 
         this.updateSprite();
+
+
     }
 
     // ==========================================
@@ -463,35 +510,21 @@ export class Kart {
 
     updateSprite() {
 
-        const totalDirections =
+        const totalDirections = this.directions.length;
 
-            this.directions.length;
-
-        const angleStep =
-
-            (Math.PI * 2) / totalDirections;
+        const angleStep = (Math.PI * 2) / totalDirections;
 
         const direction = (
-
             (
-
                 Math.round(this.angle / angleStep)
-
                 % totalDirections
-
             )
-
             + totalDirections
-
         ) % totalDirections;
 
-        const nextDirection =
+        const nextDirection = this.directions[direction];
 
-            this.directions[direction];
-
-        const texture =
-
-            `${this.character}-${nextDirection}`;
+        const texture = `${this.character}-${nextDirection}`;
 
         if (texture !== this.currentTexture) {
 
@@ -505,21 +538,31 @@ export class Kart {
             }
         }
 
+        // ACTUALIZAR SOMBRA DEL KART
+
+        if (this.shadow) {
+
+            this.shadow
+                .setPosition(
+                    this.x,
+                    this.y + 3
+                )
+                .setDisplaySize(
+                    this.size * 0.80,
+                    this.size * 0.25
+                )
+                .setDepth(this.y - 0.1);
+        }
+
         // MANTENER SPRITE SIN INCLINACION
 
         this.sprite
-
             .setDisplaySize(this.size, this.size)
-
             .setPosition(
-
                 this.x + this.visualOffsetX,
-
                 this.y + this.visualOffsetY
             )
-
             .setRotation(0)
-
             .setDepth(this.y);
 
         this.updateNameLabel();
@@ -844,6 +887,13 @@ export class Kart {
             this.nameLabel.destroy();
 
             this.nameLabel = null;
+        }
+
+        if (this.shadow) {
+
+            this.shadow.destroy();
+
+            this.shadow = null;
         }
 
         this.sprite.destroy();

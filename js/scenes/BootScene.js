@@ -2,7 +2,11 @@ import { VillageGenerator } from '../systems/VillageGenerator.js';
 import { ItemManager } from '../systems/ItemManager.js';
 import { EffectsManager } from '../systems/EffectsManager.js';
 
-const DIRECTIONS = [
+// ==========================================
+// DIRECCIONES DE LOS OPONENTES
+// ==========================================
+
+const DIRECTIONS_8 = [
     'E',
     'SE',
     'S',
@@ -13,11 +17,38 @@ const DIRECTIONS = [
     'NE'
 ];
 
+// ==========================================
+// DIRECCIONES DE FRANCHE
+// ==========================================
+
+const DIRECTIONS_16 = [
+    'E',
+    'ESE',
+    'SE',
+    'SSE',
+    'S',
+    'SSW',
+    'SW',
+    'WSW',
+    'W',
+    'WNW',
+    'NW',
+    'NNW',
+    'N',
+    'NNE',
+    'NE',
+    'ENE'
+];
+
+// ==========================================
+// CARPETAS DE PERSONAJES
+// ==========================================
+
 const CHARACTERS = {
 
     franche: 'assets/characters/franche',
 
-    erika: 'assets/characters/opponents/erika',
+    erika: 'assets/characters/opponents/erica',
 
     emma: 'assets/characters/opponents/emma',
 
@@ -79,6 +110,17 @@ export class BootScene extends Phaser.Scene {
     }
 
     // ==========================================
+    // OBTENER DIRECCIONES DEL PERSONAJE
+    // ==========================================
+
+    getCharacterDirections(character) {
+
+        return character === 'franche'
+            ? DIRECTIONS_16
+            : DIRECTIONS_8;
+    }
+
+    // ==========================================
     // CARGAR PERSONAJES
     // ==========================================
 
@@ -86,12 +128,17 @@ export class BootScene extends Phaser.Scene {
 
         const version = Date.now();
 
+        let totalSprites = 0;
+
         for (
             const [character, folder]
             of Object.entries(CHARACTERS)
         ) {
 
-            for (const direction of DIRECTIONS) {
+            const directions =
+                this.getCharacterDirections(character);
+
+            for (const direction of directions) {
 
                 const key =
                     `${character}-${direction}`;
@@ -103,7 +150,13 @@ export class BootScene extends Phaser.Scene {
                     key,
                     `${path}?v=${version}`
                 );
+
+                totalSprites++;
             }
+
+            console.log(
+                `${character}: ${directions.length} sprites a cargar`
+            );
         }
 
         console.log(
@@ -113,8 +166,7 @@ export class BootScene extends Phaser.Scene {
 
         console.log(
             'Sprites a cargar:',
-            Object.keys(CHARACTERS).length *
-            DIRECTIONS.length
+            totalSprites
         );
     }
 
@@ -197,11 +249,17 @@ export class BootScene extends Phaser.Scene {
 
     verifyCharacters() {
 
+        let totalLoaded = 0;
+        let totalExpected = 0;
+
         for (const character of Object.keys(CHARACTERS)) {
+
+            const directions =
+                this.getCharacterDirections(character);
 
             let loaded = 0;
 
-            for (const direction of DIRECTIONS) {
+            for (const direction of directions) {
 
                 const key =
                     `${character}-${direction}`;
@@ -209,13 +267,27 @@ export class BootScene extends Phaser.Scene {
                 if (this.textures.exists(key)) {
 
                     loaded++;
+
+                } else {
+
+                    console.warn(
+                        'Sprite faltante:',
+                        key
+                    );
                 }
             }
 
+            totalLoaded += loaded;
+            totalExpected += directions.length;
+
             console.log(
-                `${character}: ${loaded}/${DIRECTIONS.length} sprites cargados`
+                `${character}: ${loaded}/${directions.length} sprites cargados`
             );
         }
+
+        console.log(
+            `Total: ${totalLoaded}/${totalExpected} sprites cargados`
+        );
     }
 
     // ==========================================
