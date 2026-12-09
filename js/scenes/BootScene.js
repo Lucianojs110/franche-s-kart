@@ -1,4 +1,5 @@
 import { VillageGenerator } from '../systems/VillageGenerator.js';
+import { BeachGenerator } from '../systems/BeachGenerator.js';
 import { ItemManager } from '../systems/ItemManager.js';
 import { EffectsManager } from '../systems/EffectsManager.js';
 
@@ -85,26 +86,51 @@ export class BootScene extends Phaser.Scene {
             this.failed = true;
         });
 
+        const version = Date.now();
+
         // LOGO DEL JUEGO
 
         this.load.image(
             'game-logo',
-            `assets/ui/logo.png?v=${Date.now()}`
+            `assets/ui/logo.png?v=${version}`
         );
 
-        // RECURSOS DE LA PISTA
+        // ======================================
+        // RECURSOS DE LA VILLA
+        // ======================================
 
         VillageGenerator.preload(this);
 
+        // ======================================
+        // RECURSOS DE LA PLAYA
+        // ======================================
+
+        BeachGenerator.preload(this);
+
+        // ======================================
+        // IMAGEN DE PRESENTACION DE LA PLAYA
+        // ======================================
+
+        this.load.image(
+            'track-preview-beach',
+            `assets/tracks/beach/preview.png?v=${version}`
+        );
+
+        // ======================================
         // RECOMPENSAS Y OBSTACULOS
+        // ======================================
 
         ItemManager.preload(this);
 
+        // ======================================
         // EFECTOS VISUALES
+        // ======================================
 
         EffectsManager.preload(this);
 
+        // ======================================
         // PERSONAJES
+        // ======================================
 
         this.loadCharacters();
     }
@@ -326,6 +352,10 @@ export class BootScene extends Phaser.Scene {
 
         console.log(
             'Recursos cargados correctamente'
+        );
+
+        console.log(
+            'Circuitos disponibles: Villa y Costa Tropical'
         );
 
         // LIMPIAR MENSAJE DE CARGA

@@ -1,5 +1,6 @@
 import { Kart } from '../entities/Kart.js';
 import { VillageTrack } from '../systems/VillageTrack.js';
+import { BeachTrack } from '../systems/BeachTrack.js';
 import { ItemManager } from '../systems/ItemManager.js';
 import { EffectsManager } from '../systems/EffectsManager.js';
 import { OpponentAI } from '../systems/OpponentAI.js';
@@ -13,6 +14,20 @@ export class RaceScene extends Phaser.Scene {
     constructor() {
 
         super('race');
+
+        this.selectedTrack = 'village';
+    }
+
+    // ==========================================
+    // RECIBIR CONFIGURACION DE CARRERA
+    // ==========================================
+
+    init(data = {}) {
+
+        this.selectedTrack =
+            data.track === 'beach'
+                ? 'beach'
+                : 'village';
     }
 
     create() {
@@ -53,18 +68,29 @@ export class RaceScene extends Phaser.Scene {
 
         this.createRestartButton();
         // ==========================================
-        // GENERAR PISTA
+        // GENERAR PISTA SELECCIONADA
         // ==========================================
 
-        this.track = new VillageTrack(this, {
+        const TrackClass =
+            this.selectedTrack === 'beach'
+                ? BeachTrack
+                : VillageTrack;
+
+        this.track = new TrackClass(this, {
 
             sectorWidth: 4096,
+
             sectorCount: 4,
+
             height: 1536,
+
             roadWidth: 180,
+
             seed: 12345
 
         }).generate();
+
+        console.log('Circuito seleccionado:', this.selectedTrack);
 
         // ==========================================
         // CREAR GRILLA DE LARGADA
@@ -1675,11 +1701,41 @@ export class RaceScene extends Phaser.Scene {
     // REINICIAR
     // ==========================================
 
-    restartRace() {
+    confirmRestartRace() {
 
-        this.audioManager.playClick();
+        const wasPaused = this.isPaused;
 
-        this.scene.restart();
+        if (!wasPaused && !this.finished) {
+
+            this.pauseRace();
+        }
+
+        const confirmed = window.confirm(
+            '¿Querés reiniciar la carrera?'
+        );
+
+        if (!confirmed) {
+
+            if (!wasPaused && this.isPaused) {
+
+                this.resumeRace();
+            }
+
+            return;
+        }
+
+        this.audioManager.stopEngine();
+
+        this.destroyPauseButton();
+
+        this.destroyRestartButton();
+
+        this.destroyAudioButton();
+
+        this.scene.restart({
+
+            track: this.selectedTrack
+        });
     }
 
     // ==========================================

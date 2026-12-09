@@ -7,17 +7,44 @@ export class MenuScene extends Phaser.Scene {
         super('menu');
     }
 
+    // ==========================================
+    // CREAR MENU PRINCIPAL
+    // ==========================================
+
     create() {
 
         this.starting = false;
 
-        // SISTEMA DE AUDIO
+        this.selectedIndex = 0;
 
         this.audioManager = AudioManager.getInstance();
 
         this.cameras.main.setBackgroundColor('#21132f');
 
         this.background = this.add.graphics();
+
+        // CIRCUITOS DISPONIBLES
+
+        this.tracks = [
+
+            {
+                id: 'village',
+                name: 'Villa',
+                description: 'Curvas y caminos rurales',
+                icon: '🏡',
+                color: 0x438c45,
+                preview: 'track-preview-village'
+            },
+
+            {
+                id: 'beach',
+                name: 'Costa Tropical',
+                description: 'Palmeras, playa y mar',
+                icon: '🌴',
+                color: 0x168fa9,
+                preview: 'track-preview-beach'
+            }
+        ];
 
         // LOGO
 
@@ -29,51 +56,36 @@ export class MenuScene extends Phaser.Scene {
 
         ).setOrigin(0.5);
 
-        // SOMBRA DEL BOTON
+        // TITULO DEL SELECTOR
 
-        this.buttonShadow = this.add.rectangle(
-
-            0,
-            0,
-            250,
-            66,
-            0x160b22,
-            0.8
-        );
-
-        // BOTON JUGAR
-
-        this.playButton = this.add.rectangle(
+        this.title = this.add.text(
 
             0,
             0,
-            250,
-            66,
-            0xe83291
-
-        )
-            .setStrokeStyle(3, 0xffa4db)
-            .setInteractive({
-
-                useHandCursor: true
-            });
-
-        this.playText = this.add.text(
-
-            0,
-            0,
-            'JUGAR',
+            'ELEGÍ TU CIRCUITO',
 
             {
                 fontFamily: 'Arial Black, Arial',
-                fontSize: '30px',
+                fontSize: '26px',
                 fontStyle: 'bold',
-                color: '#ffffff',
-                stroke: '#8b1859',
+                color: '#ffdf44',
+                stroke: '#21132f',
                 strokeThickness: 5
             }
 
         ).setOrigin(0.5);
+
+        // TARJETAS DE CIRCUITOS
+
+        this.trackCards = [];
+
+        for (let i = 0; i < this.tracks.length; i++) {
+
+            this.createTrackCard(
+                this.tracks[i],
+                i
+            );
+        }
 
         // INSTRUCCIONES
 
@@ -89,12 +101,12 @@ export class MenuScene extends Phaser.Scene {
             0,
 
             isTouchDevice
-                ? 'Tocá JUGAR para comenzar'
-                : 'Presioná ESPACIO o ENTER para jugar',
+                ? 'Tocá un circuito para jugar'
+                : 'Flechas para elegir · ENTER para jugar',
 
             {
                 fontFamily: 'Arial',
-                fontSize: '15px',
+                fontSize: '14px',
                 color: '#e0c9ef'
             }
 
@@ -107,7 +119,7 @@ export class MenuScene extends Phaser.Scene {
             0,
             0,
 
-            "FRANCHE'S KART  •  VILLAGE",
+            "FRANCHE'S KART",
 
             {
                 fontFamily: 'Arial',
@@ -118,42 +130,44 @@ export class MenuScene extends Phaser.Scene {
 
         ).setOrigin(0.5);
 
-        // ==========================================
-        // BOTON DE AUDIO
-        // ==========================================
+        // AUDIO
 
         this.createAudioButton();
 
-        // ==========================================
-        // EVENTOS DEL BOTON JUGAR
-        // ==========================================
-
-        this.playButton.on('pointerover', () => {
-
-            this.playButton.setFillStyle(0xff55b0);
-
-            this.playText.setScale(1.08);
-        });
-
-        this.playButton.on('pointerout', () => {
-
-            this.playButton.setFillStyle(0xe83291);
-
-            this.playText.setScale(1);
-        });
-
-        this.playButton.on('pointerdown', () => {
-
-            this.startGame();
-        });
-
-        // TECLADO
+        // CONTROLES DE TECLADO
 
         this.input.keyboard.on(
 
-            'keydown-SPACE',
+            'keydown-LEFT',
 
-            this.startGame,
+            this.previousTrack,
+
+            this
+        );
+
+        this.input.keyboard.on(
+
+            'keydown-RIGHT',
+
+            this.nextTrack,
+
+            this
+        );
+
+        this.input.keyboard.on(
+
+            'keydown-UP',
+
+            this.previousTrack,
+
+            this
+        );
+
+        this.input.keyboard.on(
+
+            'keydown-DOWN',
+
+            this.nextTrack,
 
             this
         );
@@ -162,7 +176,16 @@ export class MenuScene extends Phaser.Scene {
 
             'keydown-ENTER',
 
-            this.startGame,
+            this.startSelectedTrack,
+
+            this
+        );
+
+        this.input.keyboard.on(
+
+            'keydown-SPACE',
+
+            this.startSelectedTrack,
 
             this
         );
@@ -170,6 +193,8 @@ export class MenuScene extends Phaser.Scene {
         // DISTRIBUCION RESPONSIVE
 
         this.layout();
+
+        this.updateSelection();
 
         this.scale.on(
 
@@ -186,7 +211,7 @@ export class MenuScene extends Phaser.Scene {
 
             targets: this.instructions,
 
-            alpha: 0.4,
+            alpha: 0.5,
 
             duration: 900,
 
@@ -214,6 +239,360 @@ export class MenuScene extends Phaser.Scene {
     }
 
     // ==========================================
+    // CREAR TARJETA DE CIRCUITO
+    // ==========================================
+
+    createTrackCard(track, index) {
+
+        const width = 280;
+        const height = 235;
+
+        const container = this.add.container(
+            0,
+            0
+        );
+
+        // SOMBRA
+
+        const shadow = this.add.rectangle(
+
+            0,
+            7,
+
+            width,
+            height,
+
+            0x100719,
+            0.8
+        );
+
+        // FONDO
+
+        const background = this.add.rectangle(
+
+            0,
+            0,
+
+            width,
+            height,
+
+            0x38264c
+        );
+
+        background.setStrokeStyle(
+            3,
+            0x795694
+        );
+
+        // FONDO DE PRESENTACION
+
+        const previewBackground = this.add.rectangle(
+
+            0,
+            -48,
+
+            width - 16,
+            120,
+
+            track.color
+        );
+
+        // IMAGEN O ICONO DEL CIRCUITO
+
+        let preview;
+
+        if (this.textures.exists(track.preview)) {
+
+            preview = this.add.image(
+
+                0,
+                -48,
+
+                track.preview
+            );
+
+            const scale = Math.min(
+
+                (width - 16) / preview.width,
+
+                120 / preview.height
+            );
+
+            preview.setScale(scale);
+
+        } else {
+
+            preview = this.add.text(
+
+                0,
+                -48,
+
+                track.icon,
+
+                {
+                    fontFamily: 'Arial',
+                    fontSize: '72px'
+                }
+
+            ).setOrigin(0.5);
+        }
+
+        // NOMBRE DEL CIRCUITO
+
+        const name = this.add.text(
+
+            0,
+            31,
+
+            track.name,
+
+            {
+                fontFamily: 'Arial Black, Arial',
+                fontSize: '23px',
+                fontStyle: 'bold',
+                color: '#ffffff',
+                stroke: '#21132f',
+                strokeThickness: 3
+            }
+
+        ).setOrigin(0.5);
+
+        // DESCRIPCION
+
+        const description = this.add.text(
+
+            0,
+            57,
+
+            track.description,
+
+            {
+                fontFamily: 'Arial',
+                fontSize: '13px',
+                color: '#d8c2e9'
+            }
+
+        ).setOrigin(0.5);
+
+        // BOTON JUGAR
+
+        const button = this.add.rectangle(
+
+            0,
+            91,
+
+            width - 28,
+            36,
+
+            0xe83291
+        );
+
+        button.setStrokeStyle(
+            2,
+            0xffa4db
+        );
+
+        const buttonText = this.add.text(
+
+            0,
+            91,
+
+            'JUGAR',
+
+            {
+                fontFamily: 'Arial Black, Arial',
+                fontSize: '18px',
+                fontStyle: 'bold',
+                color: '#ffffff',
+                stroke: '#8b1859',
+                strokeThickness: 3
+            }
+
+        ).setOrigin(0.5);
+
+        // AGREGAR ELEMENTOS
+
+        container.add([
+
+            shadow,
+
+            background,
+
+            previewBackground,
+
+            preview,
+
+            name,
+
+            description,
+
+            button,
+
+            buttonText
+        ]);
+
+        container.setSize(
+            width,
+            height
+        );
+
+        container.setInteractive({
+
+            useHandCursor: true
+        });
+
+        // EVENTOS
+
+        container.on('pointerover', () => {
+
+            if (this.starting) {
+
+                return;
+            }
+
+            this.selectedIndex = index;
+
+            this.updateSelection();
+        });
+
+        container.on('pointerdown', () => {
+
+            this.selectedIndex = index;
+
+            this.updateSelection();
+
+            this.startSelectedTrack();
+        });
+
+        // REGISTRAR TARJETA
+
+        this.trackCards.push({
+
+            track,
+
+            container,
+
+            background,
+
+            button,
+
+            buttonText,
+
+            width,
+
+            height
+        });
+    }
+
+    // ==========================================
+    // ACTUALIZAR SELECCION
+    // ==========================================
+
+    updateSelection() {
+
+        for (
+            let i = 0;
+            i < this.trackCards.length;
+            i++
+        ) {
+
+            const card = this.trackCards[i];
+
+            const selected =
+                i === this.selectedIndex;
+
+            if (selected) {
+
+                card.background.setStrokeStyle(
+
+                    4,
+
+                    0xffdf44
+                );
+
+                card.background.setFillStyle(
+                    0x503365
+                );
+
+                card.button.setFillStyle(
+                    0xff55b0
+                );
+
+            } else {
+
+                card.background.setStrokeStyle(
+
+                    3,
+
+                    0x795694
+                );
+
+                card.background.setFillStyle(
+                    0x38264c
+                );
+
+                card.button.setFillStyle(
+                    0xe83291
+                );
+            }
+        }
+    }
+
+    // ==========================================
+    // SELECCION ANTERIOR
+    // ==========================================
+
+    previousTrack() {
+
+        if (this.starting) {
+
+            return;
+        }
+
+        this.selectedIndex = (
+
+            this.selectedIndex -
+
+            1 +
+
+            this.tracks.length
+
+        ) % this.tracks.length;
+
+        this.updateSelection();
+
+        if (this.audioManager.enabled) {
+
+            this.audioManager.playClick();
+        }
+    }
+
+    // ==========================================
+    // SELECCION SIGUIENTE
+    // ==========================================
+
+    nextTrack() {
+
+        if (this.starting) {
+
+            return;
+        }
+
+        this.selectedIndex = (
+
+            this.selectedIndex + 1
+
+        ) % this.tracks.length;
+
+        this.updateSelection();
+
+        if (this.audioManager.enabled) {
+
+            this.audioManager.playClick();
+        }
+    }
+
+    // ==========================================
     // CREAR BOTON DE AUDIO
     // ==========================================
 
@@ -223,14 +602,18 @@ export class MenuScene extends Phaser.Scene {
 
             0,
             0,
+
             25,
 
             0x342044,
 
             0.9
         )
+
             .setStrokeStyle(2, 0xa57cc5)
+
             .setDepth(100)
+
             .setInteractive({
 
                 useHandCursor: true
@@ -240,6 +623,7 @@ export class MenuScene extends Phaser.Scene {
 
             0,
             0,
+
             '',
 
             {
@@ -249,19 +633,25 @@ export class MenuScene extends Phaser.Scene {
             }
 
         )
+
             .setOrigin(0.5)
+
             .setDepth(101);
 
         this.updateAudioButton();
 
         this.audioButton.on('pointerover', () => {
 
-            this.audioButton.setFillStyle(0x62417b);
+            this.audioButton.setFillStyle(
+                0x62417b
+            );
         });
 
         this.audioButton.on('pointerout', () => {
 
-            this.audioButton.setFillStyle(0x342044);
+            this.audioButton.setFillStyle(
+                0x342044
+            );
         });
 
         this.audioButton.on('pointerdown', () => {
@@ -281,15 +671,24 @@ export class MenuScene extends Phaser.Scene {
             return;
         }
 
-        const enabled = this.audioManager.toggle();
+        const enabled =
+            this.audioManager.toggle();
 
         this.updateAudioButton();
 
         if (enabled) {
 
-            const ready = await this.audioManager.init();
+            const ready =
+                await this.audioManager.init();
 
-            if (ready && this.scene.isActive() && !this.starting) {
+            if (
+
+                ready &&
+
+                this.scene.isActive() &&
+
+                !this.starting
+            ) {
 
                 this.audioManager.playClick();
             }
@@ -309,12 +708,20 @@ export class MenuScene extends Phaser.Scene {
 
         this.audioIcon.setText(
 
-            this.audioManager.enabled ? '🔊' : '🔇'
+            this.audioManager.enabled
+
+                ? '🔊'
+
+                : '🔇'
         );
 
         this.audioButton.setAlpha(
 
-            this.audioManager.enabled ? 1 : 0.65
+            this.audioManager.enabled
+
+                ? 1
+
+                : 0.65
         );
     }
 
@@ -343,19 +750,37 @@ export class MenuScene extends Phaser.Scene {
 
             0,
             0,
+
             width,
+
             height
         );
 
         const tileSize = 64;
 
-        for (let y = 0; y < height; y += tileSize) {
+        for (
 
-            for (let x = 0; x < width; x += tileSize) {
+            let y = 0;
 
-                const column = Math.floor(x / tileSize);
+            y < height;
 
-                const row = Math.floor(y / tileSize);
+            y += tileSize
+        ) {
+
+            for (
+
+                let x = 0;
+
+                x < width;
+
+                x += tileSize
+            ) {
+
+                const column =
+                    Math.floor(x / tileSize);
+
+                const row =
+                    Math.floor(y / tileSize);
 
                 if ((column + row) % 2 === 0) {
 
@@ -369,8 +794,11 @@ export class MenuScene extends Phaser.Scene {
                     this.background.fillRect(
 
                         x,
+
                         y,
+
                         tileSize,
+
                         tileSize
                     );
                 }
@@ -390,40 +818,47 @@ export class MenuScene extends Phaser.Scene {
 
         const centerX = width / 2;
 
+        const vertical = width < 600 && height > width;
+
         this.drawBackground(width, height);
 
-        // ESCALA DEL LOGO
+        // ======================================
+        // LOGO
+        // ======================================
 
         const logoScale = Math.min(
 
-            width * 0.85 / this.logo.width,
+            width * 0.80 / this.logo.width,
 
-            height * 0.56 / this.logo.height,
+            height * (vertical ? 0.18 : 0.28)
+            / this.logo.height,
 
             1
         );
 
-        this.logo
-            .setScale(logoScale)
-            .setPosition(
-
-                centerX,
-
-                height * 0.35
-            );
-
-        // ANIMACION FLOTANTE DEL LOGO
+        const logoY = height * (
+            vertical ? 0.12 : 0.18
+        );
 
         if (this.logoTween) {
 
             this.logoTween.stop();
         }
 
+        this.logo
+
+            .setScale(logoScale)
+
+            .setPosition(
+                centerX,
+                logoY
+            );
+
         this.logoTween = this.tweens.add({
 
             targets: this.logo,
 
-            y: height * 0.35 - 8,
+            y: logoY - 5,
 
             duration: 1800,
 
@@ -434,69 +869,204 @@ export class MenuScene extends Phaser.Scene {
             ease: 'Sine.easeInOut'
         });
 
-        // BOTON JUGAR
+        // ======================================
+        // TITULO
+        // ======================================
 
-        const buttonY = height * 0.73;
+        this.title.setFontSize(
 
-        this.buttonShadow.setPosition(
+            vertical ? '20px' : '26px'
+        );
+
+        this.title.setPosition(
 
             centerX,
 
-            buttonY + 6
+            height * (
+                vertical ? 0.25 : 0.37
+            )
         );
 
-        this.playButton.setPosition(
+        // ======================================
+        // TARJETAS
+        // ======================================
 
-            centerX,
+        const cardWidth = 280;
 
-            buttonY
-        );
+        const cardHeight = 235;
 
-        this.playText.setPosition(
+        const gap = 16;
 
-            centerX,
+        if (vertical) {
 
-            buttonY
-        );
+            const availableHeight =
+                height * 0.58;
 
+            const scale = Math.min(
+
+                (width - 32) / cardWidth,
+
+                (availableHeight - gap) /
+                (cardHeight * 2),
+
+                1
+            );
+
+            const scaledHeight =
+                cardHeight * scale;
+
+            const totalHeight =
+                scaledHeight * 2 + gap;
+
+            const startY =
+                height * 0.29 +
+                (availableHeight - totalHeight) / 2;
+
+            for (
+                let i = 0;
+                i < this.trackCards.length;
+                i++
+            ) {
+
+                const card =
+                    this.trackCards[i];
+
+                card.container
+
+                    .setScale(scale)
+
+                    .setPosition(
+
+                        centerX,
+
+                        startY +
+
+                        scaledHeight / 2 +
+
+                        i * (
+                            scaledHeight + gap
+                        )
+                    );
+            }
+
+        } else {
+
+            const scale = Math.min(
+
+                (width - 48 - gap) /
+                (cardWidth * 2),
+
+                height * 0.42 /
+                cardHeight,
+
+                1
+            );
+
+            const scaledWidth =
+                cardWidth * scale;
+
+            const distance =
+                scaledWidth + gap;
+
+            const cardsY =
+                height * 0.64;
+
+            for (
+                let i = 0;
+                i < this.trackCards.length;
+                i++
+            ) {
+
+                const card =
+                    this.trackCards[i];
+
+                card.container
+
+                    .setScale(scale)
+
+                    .setPosition(
+
+                        centerX +
+
+                        (
+                            i -
+                            (this.trackCards.length - 1) / 2
+                        ) * distance,
+
+                        cardsY
+                    );
+            }
+        }
+
+        // ======================================
         // INSTRUCCIONES
+        // ======================================
+
+        this.instructions.setFontSize(
+
+            width < 500 ? '12px' : '14px'
+        );
 
         this.instructions.setPosition(
 
             centerX,
 
-            height * 0.85
+            height * 0.91
         );
+
+        // VERSION
 
         this.versionText.setPosition(
 
             centerX,
 
-            height - 22
+            height - 15
         );
 
-        // BOTON DE AUDIO
+        // AUDIO
 
         this.audioButton.setPosition(
 
-            width - 40,
+            width - 36,
 
-            40
+            36
         );
 
         this.audioIcon.setPosition(
 
-            width - 40,
+            width - 36,
 
-            40
+            36
         );
+    }
+
+    // ==========================================
+    // INICIAR CIRCUITO SELECCIONADO
+    // ==========================================
+
+    startSelectedTrack() {
+
+        if (this.starting) {
+
+            return;
+        }
+
+        const track =
+            this.tracks[this.selectedIndex];
+
+        if (!track) {
+
+            return;
+        }
+
+        this.startGame(track.id);
     }
 
     // ==========================================
     // INICIAR JUEGO
     // ==========================================
 
-    startGame() {
+    startGame(trackId = 'village') {
 
         if (this.starting) {
 
@@ -505,16 +1075,28 @@ export class MenuScene extends Phaser.Scene {
 
         this.starting = true;
 
-        // REPRODUCIR SONIDO SOLO SI ESTA ACTIVADO
-
         if (this.audioManager.enabled) {
 
             this.audioManager.playClick();
         }
 
-        this.playButton.disableInteractive();
+        // DESACTIVAR TARJETAS
+
+        for (const card of this.trackCards) {
+
+            card.container.disableInteractive();
+        }
 
         this.audioButton.disableInteractive();
+
+        console.log(
+
+            'Iniciando circuito:',
+
+            trackId
+        );
+
+        // TRANSICION A LA CARRERA
 
         this.cameras.main.once(
 
@@ -522,7 +1104,10 @@ export class MenuScene extends Phaser.Scene {
 
             () => {
 
-                this.scene.start('race');
+                this.scene.start('race', {
+
+                    track: trackId
+                });
             }
         );
 
@@ -546,9 +1131,36 @@ export class MenuScene extends Phaser.Scene {
 
         this.input.keyboard.off(
 
-            'keydown-SPACE',
+            'keydown-LEFT',
 
-            this.startGame,
+            this.previousTrack,
+
+            this
+        );
+
+        this.input.keyboard.off(
+
+            'keydown-RIGHT',
+
+            this.nextTrack,
+
+            this
+        );
+
+        this.input.keyboard.off(
+
+            'keydown-UP',
+
+            this.previousTrack,
+
+            this
+        );
+
+        this.input.keyboard.off(
+
+            'keydown-DOWN',
+
+            this.nextTrack,
 
             this
         );
@@ -557,9 +1169,27 @@ export class MenuScene extends Phaser.Scene {
 
             'keydown-ENTER',
 
-            this.startGame,
+            this.startSelectedTrack,
 
             this
         );
+
+        this.input.keyboard.off(
+
+            'keydown-SPACE',
+
+            this.startSelectedTrack,
+
+            this
+        );
+
+        if (this.logoTween) {
+
+            this.logoTween.stop();
+
+            this.logoTween = null;
+        }
+
+        this.trackCards = [];
     }
 }
