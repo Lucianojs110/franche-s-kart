@@ -2,7 +2,7 @@ import { VillageGenerator } from '../systems/VillageGenerator.js';
 import { BeachGenerator } from '../systems/BeachGenerator.js';
 import { ItemManager } from '../systems/ItemManager.js';
 import { EffectsManager } from '../systems/EffectsManager.js';
-
+import { FinishLine } from '../systems/FinishLine.js';
 // ==========================================
 // DIRECCIONES DE LOS OPONENTES
 // ==========================================
@@ -127,6 +127,12 @@ export class BootScene extends Phaser.Scene {
         // ======================================
 
         EffectsManager.preload(this);
+
+        // ======================================
+        // RECURSOS DE LA META
+        // ======================================
+
+        FinishLine.preload(this);
 
         // ======================================
         // PERSONAJES

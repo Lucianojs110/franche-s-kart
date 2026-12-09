@@ -8,6 +8,7 @@ import { KartCollisionManager } from '../systems/KartCollisionManager.js';
 import { StartGrid } from '../systems/StartGrid.js';
 import { TouchControls } from '../systems/TouchControls.js';
 import { AudioManager } from '../systems/AudioManager.js';
+import { StartGrid } from '../systems/StartGrid.js';
 
 export class RaceScene extends Phaser.Scene {
 
@@ -124,7 +125,16 @@ export class RaceScene extends Phaser.Scene {
 
         const spawn = this.startGrid.getPosition(0);
 
+        // ==========================================
+        // CREAR META
+        // ==========================================
+
         this.finish = this.track.getFinish();
+
+        this.finishLine = new FinishLine(
+            this,
+            this.track
+        ).create();
 
         // ==========================================
         // CREAR JUGADOR
@@ -1351,18 +1361,31 @@ export class RaceScene extends Phaser.Scene {
     checkFinish() {
 
         if (
-
-            this.finish &&
-
-            this.kart.x >= this.finish.x
-
+            this.finished ||
+            !this.finish ||
+            !this.kart
         ) {
+
+            return;
+        }
+
+        if (this.kart.x >= this.finish.x) {
+
+            // REGISTRAR POSICION FINAL
 
             this.registerFinish(this.kart);
 
+            // ACTUALIZAR INDICADOR DE POSICION
+
+            this.updateStatus();
+
+            // CELEBRACION DE LA BANDERILLERA
+
+            this.finishLine?.celebrate();
+
+            // FINALIZAR CARRERA
+
             this.finishRace();
-
-
         }
     }
 
@@ -1526,7 +1549,7 @@ export class RaceScene extends Phaser.Scene {
 
             centerY - 35,
 
-            `${position}° PUESTO`,
+            `${position}° DE ${this.karts.length}`,
 
             {
                 fontFamily: 'Arial',
@@ -1724,18 +1747,7 @@ export class RaceScene extends Phaser.Scene {
             return;
         }
 
-        this.audioManager.stopEngine();
-
-        this.destroyPauseButton();
-
-        this.destroyRestartButton();
-
-        this.destroyAudioButton();
-
-        this.scene.restart({
-
-            track: this.selectedTrack
-        });
+        this.restartRace();
     }
 
     // ==========================================
@@ -1942,14 +1954,22 @@ export class RaceScene extends Phaser.Scene {
 
     shutdownRace() {
 
-
-        this.destroyRestartButton();
+        this.destroyPositionHUD();
 
         this.destroyRestartButton();
 
         this.destroyPauseButton();
 
         this.destroyAudioButton();
+
+        // ELIMINAR META
+
+        if (this.finishLine) {
+
+            this.finishLine.destroy();
+
+            this.finishLine = null;
+        }
 
         // DETENER AUDIO DEL MOTOR
 
@@ -1958,315 +1978,182 @@ export class RaceScene extends Phaser.Scene {
             this.audioManager.stopEngine();
         }
 
-        // ELIMINAR CONTROLES TACTILES
+        createAudioButton() {
 
-        if (this.touchControls) {
+            this.audioButton = document.createElement('button');
 
-            this.touchControls.destroy();
+            this.audioButton.type = 'button';
 
-            this.touchControls = null;
+            Object.assign(this.audioButton.style, {
+
+                position: 'fixed',
+                top: '55px',
+                right: '15px',
+                width: '46px',
+                height: '46px',
+                borderRadius: '50%',
+                border: '2px solid #a57cc5',
+                background: 'rgba(33, 19, 47, 0.85)',
+                color: '#ffffff',
+                fontSize: '23px',
+                cursor: 'pointer',
+                zIndex: '10000',
+                touchAction: 'manipulation',
+                userSelect: 'none'
+
+            });
+
+            this.updateAudioButton();
+
+            this.audioButton.addEventListener('click', (event) => {
+
+                event.preventDefault();
+
+                event.stopPropagation();
+
+                this.toggleRaceAudio();
+            });
+
+            document.body.appendChild(this.audioButton);
         }
 
-        this.events.off(
+        updateAudioButton() {
 
-            'item-collected',
+            if (!this.audioButton) {
 
-            this.onItemCollected
-        );
+                return;
+            }
 
-        this.input.keyboard.off(
+            const enabled = this.audioManager.enabled;
 
-            'keydown-R',
+            this.audioButton.textContent = enabled ? '🔊' : '🔇';
 
-            this.restartRace,
-
-            this
-        );
-
-        this.input.keyboard.off(
-
-            'keydown-ESC',
-
-            this.returnToMenu,
-
-            this
-        );
-
-        // LIMPIAR CUENTA REGRESIVA
-
-        if (this.countdownTimer) {
-
-            this.countdownTimer.remove(false);
-
-            this.countdownTimer = null;
-        }
-
-        if (this.countdownText) {
-
-            this.tweens.killTweensOf(
-
-                this.countdownText
+            this.audioButton.setAttribute(
+                'aria-label',
+                enabled ? 'Desactivar sonido' : 'Activar sonido'
             );
 
-            this.countdownText.destroy();
-
-            this.countdownText = null;
-        }
-
-        if (this.countdownShadow) {
-
-            this.tweens.killTweensOf(
-
-                this.countdownShadow
+            this.audioButton.setAttribute(
+                'aria-pressed',
+                String(enabled)
             );
 
-            this.countdownShadow.destroy();
-
-            this.countdownShadow = null;
+            this.audioButton.style.opacity = enabled ? '1' : '0.7';
         }
-
-        // LIMPIAR GRILLA DE LARGADA
-
-        if (this.startGrid) {
-
-            this.startGrid.destroy();
-
-            this.startGrid = null;
-        }
-
-        // LIMPIAR EFECTOS
-
-        if (this.effectsManager) {
-
-            this.effectsManager.destroy();
-
-            this.effectsManager = null;
-        }
-
-        // LIMPIAR ELEMENTOS
-
-        if (this.itemManager) {
-
-            this.itemManager.destroy();
-
-            this.itemManager = null;
-        }
-
-        this.collisionManager = null;
-
-        this.opponents = [];
-
-        this.finishOrder = [];
-
-        this.karts = [];
-
-        this.kart = null;
-
-        this.track = null;
-
-        this.cameraTarget = null;
-
-        this.raceStarted = false;
-    }
-
-    createAudioButton() {
-
-        this.audioButton = document.createElement('button');
-
-        this.audioButton.type = 'button';
-
-        Object.assign(this.audioButton.style, {
-
-            position: 'fixed',
-            top: '55px',
-            right: '15px',
-            width: '46px',
-            height: '46px',
-            borderRadius: '50%',
-            border: '2px solid #a57cc5',
-            background: 'rgba(33, 19, 47, 0.85)',
-            color: '#ffffff',
-            fontSize: '23px',
-            cursor: 'pointer',
-            zIndex: '10000',
-            touchAction: 'manipulation',
-            userSelect: 'none'
-
-        });
-
-        this.updateAudioButton();
-
-        this.audioButton.addEventListener('click', (event) => {
-
-            event.preventDefault();
-
-            event.stopPropagation();
-
-            this.toggleRaceAudio();
-        });
-
-        document.body.appendChild(this.audioButton);
-    }
-
-    updateAudioButton() {
-
-        if (!this.audioButton) {
-
-            return;
-        }
-
-        const enabled = this.audioManager.enabled;
-
-        this.audioButton.textContent = enabled ? '🔊' : '🔇';
-
-        this.audioButton.setAttribute(
-            'aria-label',
-            enabled ? 'Desactivar sonido' : 'Activar sonido'
-        );
-
-        this.audioButton.setAttribute(
-            'aria-pressed',
-            String(enabled)
-        );
-
-        this.audioButton.style.opacity = enabled ? '1' : '0.7';
-    }
 
     async toggleRaceAudio() {
 
-        const enabled = this.audioManager.toggle();
+            const enabled = this.audioManager.toggle();
 
-        this.updateAudioButton();
+            this.updateAudioButton();
 
-        if (!enabled) {
+            if (!enabled) {
+
+                this.audioManager.stopEngine();
+
+                return;
+            }
+
+            const ready = await this.audioManager.init();
+
+            if (
+
+                !ready ||
+                !this.audioButton ||
+                !this.audioManager.enabled
+
+            ) {
+
+                return;
+            }
+
+            this.audioManager.updateMasterVolume();
+
+            this.audioManager.playClick();
+
+            if (!this.finished && !this.isPaused && this.kart) {
+
+                this.audioManager.startEngine();
+
+                this.audioManager.updateEngine(
+
+                    this.kart,
+
+                    this.getPlayerInput()
+                );
+            }
+        }
+
+        destroyAudioButton() {
+
+            if (this.audioButton) {
+
+                this.audioButton.remove();
+
+                this.audioButton = null;
+            }
+        }
+
+        createRestartButton() {
+
+            this.restartButton = document.createElement('button');
+
+            this.restartButton.type = 'button';
+
+            this.restartButton.textContent = '↻';
+
+            this.restartButton.setAttribute(
+                'aria-label',
+                'Reiniciar carrera'
+            );
+
+            Object.assign(this.restartButton.style, {
+
+                position: 'fixed',
+                top: '55px',
+                right: '129px',
+                width: '46px',
+                height: '46px',
+                borderRadius: '50%',
+                border: '2px solid #a57cc5',
+                background: 'rgba(33, 19, 47, 0.85)',
+                color: '#ffffff',
+                fontSize: '28px',
+                cursor: 'pointer',
+                zIndex: '10000',
+                touchAction: 'manipulation',
+                userSelect: 'none'
+
+            });
+
+            this.restartButton.addEventListener('click', (event) => {
+
+                event.preventDefault();
+
+                event.stopPropagation();
+
+                this.confirmRestartRace();
+            });
+
+            document.body.appendChild(this.restartButton);
+        }
+
+        restartRace() {
+
+            this.audioManager.playClick();
 
             this.audioManager.stopEngine();
 
-            return;
+            this.scene.restart({
+
+                track: this.selectedTrack
+            });
         }
 
-        const ready = await this.audioManager.init();
+        destroyRestartButton() {
 
-        if (
+            this.restartButton?.remove();
 
-            !ready ||
-            !this.audioButton ||
-            !this.audioManager.enabled
-
-        ) {
-
-            return;
-        }
-
-        this.audioManager.updateMasterVolume();
-
-        this.audioManager.playClick();
-
-        if (!this.finished && !this.isPaused && this.kart) {
-
-            this.audioManager.startEngine();
-
-            this.audioManager.updateEngine(
-
-                this.kart,
-
-                this.getPlayerInput()
-            );
+            this.restartButton = null;
         }
     }
-
-    destroyAudioButton() {
-
-        if (this.audioButton) {
-
-            this.audioButton.remove();
-
-            this.audioButton = null;
-        }
-    }
-
-    createRestartButton() {
-
-        this.restartButton = document.createElement('button');
-
-        this.restartButton.type = 'button';
-
-        this.restartButton.textContent = '↻';
-
-        this.restartButton.setAttribute(
-            'aria-label',
-            'Reiniciar carrera'
-        );
-
-        Object.assign(this.restartButton.style, {
-
-            position: 'fixed',
-            top: '55px',
-            right: '129px',
-            width: '46px',
-            height: '46px',
-            borderRadius: '50%',
-            border: '2px solid #a57cc5',
-            background: 'rgba(33, 19, 47, 0.85)',
-            color: '#ffffff',
-            fontSize: '28px',
-            cursor: 'pointer',
-            zIndex: '10000',
-            touchAction: 'manipulation',
-            userSelect: 'none'
-
-        });
-
-        this.restartButton.addEventListener('click', (event) => {
-
-            event.preventDefault();
-
-            event.stopPropagation();
-
-            this.confirmRestartRace();
-        });
-
-        document.body.appendChild(this.restartButton);
-    }
-
-    confirmRestartRace() {
-
-        const wasPaused = this.isPaused;
-
-        if (!wasPaused && !this.finished) {
-
-            this.pauseRace();
-        }
-
-        const confirmed = window.confirm(
-            '¿Querés reiniciar la carrera?'
-        );
-
-        if (!confirmed) {
-
-            if (!wasPaused && this.isPaused) {
-
-                this.resumeRace();
-            }
-
-            return;
-        }
-
-        this.audioManager.stopEngine();
-
-        this.destroyPauseButton();
-
-        this.destroyRestartButton();
-
-        this.destroyAudioButton();
-
-        this.scene.restart();
-    }
-
-    destroyRestartButton() {
-
-        this.restartButton?.remove();
-
-        this.restartButton = null;
-    }
-}
