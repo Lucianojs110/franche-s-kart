@@ -43,14 +43,9 @@ export class FinishLine {
     // ==========================================
     // CREAR META
     // ==========================================
-
     create() {
 
         this.createGroundLine();
-
-        this.createGateShadow();
-
-        this.createGate();
 
         this.createFlagGirl();
 
